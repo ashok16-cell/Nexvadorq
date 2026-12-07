@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "759393901892",
+    "project_id": "nexvadoraq",
+    "storage_bucket": "nexvadoraq.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:759393901892:android:79cb58a786259adbd18b11",
+        "android_client_info": {
+          "package_name": "com.nexvadoraq.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALuOnAQo9S4GD5vovp3B9xbYYnI0TUjVo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
