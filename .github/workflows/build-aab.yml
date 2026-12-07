@@ -1,5 +1,6 @@
 name: Build NEXVADORAQ AAB
 
+# Release signing is configured through repository Actions secrets.
 on:
   workflow_dispatch:
   push:
