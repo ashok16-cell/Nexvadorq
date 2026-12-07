@@ -4,8 +4,27 @@ plugins {
 }
 
 android {
+    signingConfigs {
+        release {
+            def ksFile = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksFile != null && !ksFile.isEmpty()) {
+                storeFile file(ksFile)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     namespace 'com.nexvadoraq.app'
     compileSdk 35
+
+    buildTypes {
+        release {
+            def hasSigning = System.getenv('ANDROID_KEYSTORE_PATH') != null
+            if (hasSigning) signingConfig signingConfigs.release
+        }
+    }
 
     defaultConfig {
         applicationId 'com.nexvadoraq.app'
