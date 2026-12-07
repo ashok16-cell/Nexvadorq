@@ -3,9 +3,10 @@
 Android WebView app for the NEXVADORAQ startup platform.
 
 - Package: `com.nexvadoraq.app`
-- App version: `1.2` (versionCode 3)
-- Website: https://ashok16-cell.github.io/Nexvador/
+- App version: `1.4` (versionCode 5)
+- Android compile SDK / target SDK: 36 (Android 16)
 - Minimum Android: 6.0 (API 23)
+- Website: https://ashok16-cell.github.io/Nexvador/
 
 ## Build Release AAB
 1. Open the **Actions** tab in this repository.
@@ -23,3 +24,6 @@ Configure these GitHub Actions repository secrets to enable signing:
 - `ANDROID_KEY_PASSWORD`: key password
 
 Keep the keystore and passwords private and backed up securely. Firebase Phone OTP is not implemented in this WebView project; enabling Phone sign-in in Firebase alone will not add OTP functionality to the app.
+
+## Current app scope
+This repository currently contains a WebView wrapper that opens the NEXVADORAQ website. It does not contain the full native worker-booking functionality described in the product plan.
