@@ -2,7 +2,7 @@
 
 Android WebView app for the NEXVADORAQ startup platform.
 
-- Package: `con.nexvadoraq.app`
+- Package: `com.nexvadoraq.app`
 - Website: https://ashok16-cell.github.io/Nexvador/
 - Minimum Android: 6.0 (API 23)
 
