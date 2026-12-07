@@ -13,7 +13,7 @@ import android.graphics.Color;
 public class MainActivity extends Activity {
     private WebView webView;
     private ProgressBar progressBar;
-    private static final String HOME_URL = "https://ashok16-cell.github.io/Nexvador/";
+    private static final String HOME_URL = "https://nexvadoraq.web.app/";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -21,15 +21,17 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(100);
-        progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(83,104,255)));
+        progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(8,125,121)));
         root.addView(webView, new FrameLayout.LayoutParams(-1,-1));
         root.addView(progressBar, new FrameLayout.LayoutParams(-1,6));
         setContentView(root);
 
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
+        webView.getSettings().setDatabaseEnabled(true);
         webView.getSettings().setLoadWithOverviewMode(true);
         webView.getSettings().setUseWideViewPort(true);
+        webView.getSettings().setLoadsImagesAutomatically(true);
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public void onProgressChanged(WebView v, int p) {
                 progressBar.setProgress(p);
@@ -40,7 +42,7 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 String h = u.getHost();
-                if (h != null && (h.equals("ashok16-cell.github.io") || h.endsWith(".github.io"))) return false;
+                if (h != null && (h.equals("nexvadoraq.web.app") || h.equals("ashok16-cell.github.io"))) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
                 return true;
             }
