@@ -26,9 +26,9 @@ android {
         }
     }
 
-    // Play release requires API 24+ for automatic app protection.
     defaultConfig {
         applicationId 'com.nexvadoraq.app'
+        // Required for Google Play Automatic Protection.
         minSdk 24
         targetSdk 36
         versionCode 7
