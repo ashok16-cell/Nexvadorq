@@ -26,6 +26,7 @@ android {
         }
     }
 
+    // Play release requires API 24+ for automatic app protection.
     defaultConfig {
         applicationId 'com.nexvadoraq.app'
         minSdk 24
