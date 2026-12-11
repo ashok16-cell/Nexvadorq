@@ -1,5 +1,6 @@
 name: Build NEXVADORAQ AAB
 # Release builds must use minSdk 24 or higher for Play automatic protection.
+# Rebuild trigger: website WebView release 1.7 / versionCode 27.
 
 on:
   workflow_dispatch:
