@@ -149,7 +149,7 @@ jobs:
           }
           for old,new in translations.items():
               html=html.replace(old,new)
-          
+          class VisibleText(HTMLParser):
               def __init__(self):
                   super().__init__()
                   self.skip=0
