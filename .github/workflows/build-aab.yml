@@ -216,16 +216,16 @@ jobs:
               raise SystemExit('android/variables.gradle not found; cannot safely set minimum SDK')
           s=p.read_text()
           import re
-          s,n=re.subn(r'minSdkVersion\\s*=\\s*\\d+', 'minSdkVersion = 24', s, count=1)
+          s,n=re.subn(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 24', s, count=1)
           if n != 1:
               raise SystemExit('Could not set minSdkVersion 24 in variables.gradle')
           p.write_text(s)
           p=Path('android/app/build.gradle')
           s=p.read_text()
-          s,n=re.subn(r'versionCode\\s+\\d+', 'versionCode 37', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 37', s, count=1)
           if n != 1:
               raise SystemExit('Could not set versionCode 37')
-          s,n=re.subn(r'versionName\\s+[\"\\']([^\"\\']*)[\"\\']', 'versionName "1.12"', s, count=1)
+          s,n=re.subn(r'versionName\s+[\"\x27][^\"\x27]*[\"\x27]', 'versionName "1.12"', s, count=1)
           if n != 1:
               raise SystemExit('Could not set versionName 1.12')
           if "com.google.gms.google-services" not in s:
