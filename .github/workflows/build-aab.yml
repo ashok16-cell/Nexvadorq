@@ -33,7 +33,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Download the current live English website payload
+      - name: Download current live website files
         run: |
           mkdir -p www
           curl --fail --location --silent --show-error https://nexvadoraq.web.app/ -o www/index.html
@@ -43,14 +43,14 @@ jobs:
           test -s www/push-bridge.js
           test -s www/firebase-config.js
           python3 - <<'PY'
-          import re
           from pathlib import Path
           html=Path('www/index.html').read_text(errors='replace')
           bridge=Path('www/push-bridge.js').read_text(errors='replace')
-          if not re.search(r'<html[^>]*lang=["\\']en', html, re.I):
-              raise SystemExit('The live website must declare English (lang=en).')
-          if re.search(r'[\\u0c80-\\u0cff\\u0900-\\u097f]', html + bridge):
-              raise SystemExit('Kannada/Devanagari text found; English-only requirement not met.')
+          if 'lang="en"' not in html and "lang='en'" not in html:
+              raise SystemExit('Website HTML must declare lang=en.')
+          text=html+bridge
+          if any(0x0C80 <= ord(c) <= 0x0CFF or 0x0900 <= ord(c) <= 0x097F for c in text):
+              raise SystemExit('Kannada/Devanagari text detected; English-only requirement not met.')
           if 'push-bridge.js' not in html:
               raise SystemExit('Live website does not load push-bridge.js.')
           PY
@@ -72,21 +72,23 @@ jobs:
           cp app/google-services.json android/app/google-services.json
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p=Path('android/build.gradle')
           s=p.read_text()
           if 'com.google.gms:google-services' not in s:
-              s=re.sub(r'(dependencies\s*\{)', lambda m: m.group(1) + "\n        classpath 'com.google.gms:google-services:4.4.2'", s, count=1)
+              s=s.replace('dependencies {', "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
           p.write_text(s)
           p=Path('android/app/build.gradle')
           s=p.read_text()
-          s=re.sub(r'versionCode\\s+\\d+', 'versionCode 31', s, count=1)
-          s=re.sub(r'versionName\\s+[\"\'][^\"\']+[\"\']', 'versionName "1.11"', s, count=1)
+          s=s.replace('versionCode 1', 'versionCode 31', 1)
+          s=s.replace('versionName "1.0"', 'versionName "1.11"', 1)
+          s=s.replace("versionName '1.0'", "versionName '1.11'", 1)
+          if 'versionCode 31' not in s:
+              raise SystemExit('Could not set versionCode 31')
+          if '1.11' not in s:
+              raise SystemExit('Could not set versionName 1.11')
           if "com.google.gms.google-services" not in s:
               s += "\\napply plugin: 'com.google.gms.google-services'\\n"
           p.write_text(s)
-          if 'versionCode 31' not in s or '1.11' not in s:
-              raise SystemExit('Could not set versionCode/versionName')
           PY
 
       - name: Build release AAB
@@ -110,7 +112,7 @@ jobs:
             android/app/build/outputs/bundle/release/app-release.aab "$ANDROID_KEY_ALIAS"
           jarsigner -verify -verbose -certs android/app/build/outputs/bundle/release/app-release.aab
 
-      - name: Verify app identity, website payload, native plugins and signature
+      - name: Verify app identity, website assets, native plugins and signature
         run: |
           AAB=android/app/build/outputs/bundle/release/app-release.aab
           test -s "$AAB"
@@ -122,24 +124,7 @@ jobs:
           grep -q 'base/assets/capacitor.config.json' "$RUNNER_TEMP/aab-files.txt"
           unzip -p "$AAB" base/assets/capacitor.config.json | grep -Fq 'https://nexvadoraq.web.app/'
           unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -Fq 'com.nexvadoraq.app'
-          for dex in $(unzip -Z1 "$AAB" | grep -E '^base/dex/classes[0-9]*\.dex); do
-            unzip -p "$AAB" "$dex"
-          done > "$RUNNER_TEMP/all-dex.bin"
-          for plugin in GeolocationPlugin CameraPlugin PushNotificationsPlugin LocalNotificationsPlugin BackgroundGeolocation; do
-            strings "$RUNNER_TEMP/all-dex.bin" | grep -Fq "$plugin" || { echo "Missing native plugin: $plugin"; exit 1; }
-          done
-          jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-signature.txt"
-          grep -q 'jar verified' "$RUNNER_TEMP/aab-signature.txt"
-          keytool -printcert -jarfile "$AAB" | tee "$RUNNER_TEMP/aab-certificate.txt"
-
-      - name: Upload new signed AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: NEXVADORAQ-HireHub-v1.11-31-CAPACITOR-SIGNED
-          path: android/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 30
-); do
+          for dex in $(unzip -Z1 "$AAB" | grep -E '^base/dex/classes([0-9]+)?[.]dex$'); do
             unzip -p "$AAB" "$dex"
           done > "$RUNNER_TEMP/all-dex.bin"
           for plugin in GeolocationPlugin CameraPlugin PushNotificationsPlugin LocalNotificationsPlugin BackgroundGeolocation; do
