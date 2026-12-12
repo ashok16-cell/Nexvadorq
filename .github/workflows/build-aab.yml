@@ -222,12 +222,12 @@ jobs:
           p.write_text(s)
           p=Path('android/app/build.gradle')
           s=p.read_text()
-          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 37', s, count=1)
+          s,n=re.subn(r'versionCode\s+\d+', 'versionCode 38', s, count=1)
           if n != 1:
-              raise SystemExit('Could not set versionCode 37')
-          s,n=re.subn(r'versionName\s+[\"\x27][^\"\x27]*[\"\x27]', 'versionName "1.12"', s, count=1)
+              raise SystemExit('Could not set versionCode 38')
+          s,n=re.subn(r'versionName\s+[\"\x27][^\"\x27]*[\"\x27]', 'versionName "1.13"', s, count=1)
           if n != 1:
-              raise SystemExit('Could not set versionName 1.12')
+              raise SystemExit('Could not set versionName 1.13')
           if "com.google.gms.google-services" not in s:
               s += "\\napply plugin: 'com.google.gms.google-services'\\n"
           p.write_text(s)
@@ -279,7 +279,7 @@ jobs:
       - name: Upload new signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: NEXVADORAQ-HireHub-v1.12-37-CAPACITOR-SIGNED
+          name: NEXVADORAQ-HireHub-v1.13-38-CAPACITOR-SIGNED
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
