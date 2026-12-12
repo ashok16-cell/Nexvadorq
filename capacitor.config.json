@@ -3,14 +3,6 @@
   "appName": "NEXVADORAQ HireHub",
   "webDir": "www",
   "bundledWebRuntime": false,
-  "server": {
-    "url": "https://nexvadoraq.web.app/",
-    "cleartext": false,
-    "allowNavigation": [
-      "nexvadoraq.web.app",
-      "nexvadoraq.firebaseapp.com"
-    ]
-  },
   "android": {
     "useLegacyBridge": true
   }
