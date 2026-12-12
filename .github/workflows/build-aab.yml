@@ -75,7 +75,7 @@ jobs:
           p=Path('android/build.gradle')
           s=p.read_text()
           if 'com.google.gms:google-services' not in s:
-              s=s.replace('dependencies {', "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
+              s=s.replace('dependencies {', "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
           p.write_text(s)
           p=Path('android/app/build.gradle')
           s=p.read_text()
@@ -87,7 +87,7 @@ jobs:
           if '1.11' not in s:
               raise SystemExit('Could not set versionName 1.11')
           if "com.google.gms.google-services" not in s:
-              s += "\\napply plugin: 'com.google.gms.google-services'\\n"
+              s += "\napply plugin: 'com.google.gms.google-services'\n"
           p.write_text(s)
           PY
 
