@@ -1,14 +1,16 @@
-name: Build NEXVADORAQ HireHub Signed AAB
+name: Build NEXVADORAQ HireHub Capacitor AAB
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
     paths:
-      - 'app/**'
-      - '*.gradle'
-      - 'gradle.properties'
+      - 'package.json'
+      - 'capacitor.config.json'
       - '.github/workflows/build-aab.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -17,58 +19,117 @@ jobs:
       - name: Checkout latest source
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Verify Firebase configuration
+      - name: Download the current live English website payload
         run: |
-          test -f app/google-services.json
-          grep -q '"package_name": "com.nexvadoraq.app"' app/google-services.json
+          mkdir -p www
+          curl --fail --location --silent --show-error https://nexvadoraq.web.app/ -o www/index.html
+          curl --fail --location --silent --show-error https://nexvadoraq.web.app/push-bridge.js -o www/push-bridge.js
+          curl --fail --location --silent --show-error https://nexvadoraq.web.app/firebase-config.js -o www/firebase-config.js
+          test -s www/index.html
+          test -s www/push-bridge.js
+          test -s www/firebase-config.js
+          grep -Eiq '<html[^>]+lang=["'"'"']en' www/index.html
+          if grep -Pq '[\x{0C80}-\x{0CFF}\x{0900}-\x{097F}]' www/index.html www/push-bridge.js; then
+            echo 'Non-English Kannada/Devanagari UI text detected in live website payload.'
+            exit 1
+          fi
+          grep -Fq 'push-bridge.js' www/index.html
 
-      - name: Prepare required Play upload signing key
+      - name: Install Capacitor and native plugins
+        run: npm install --legacy-peer-deps
+
+      - name: Generate Capacitor Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+          test -s android/app/src/main/assets/public/index.html
+          test -s android/app/src/main/assets/public/push-bridge.js
+          test -s android/app/src/main/assets/public/firebase-config.js
+          test -s android/app/src/main/assets/capacitor.config.json
+
+      - name: Configure Firebase Messaging and release version
+        run: |
+          cp app/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('android/build.gradle')
+          s=p.read_text()
+          if 'com.google.gms:google-services' not in s:
+              s=re.sub(r'(dependencies\s*\{)', r"\\1\n        classpath 'com.google.gms:google-services:4.4.2'", s, count=1)
+          p.write_text(s)
+          p=Path('android/app/build.gradle')
+          s=p.read_text()
+          s=re.sub(r'versionCode\\s+\\d+', 'versionCode 31', s, count=1)
+          s=re.sub(r'versionName\\s+[\"\'][^\"\']+[\"\']', 'versionName "1.11"', s, count=1)
+          if "com.google.gms.google-services" not in s:
+              s += "\\napply plugin: 'com.google.gms.google-services'\\n"
+          p.write_text(s)
+          if 'versionCode 31' not in s or '1.11' not in s:
+              raise SystemExit('Could not set versionCode/versionName')
+          PY
+
+      - name: Build release AAB
+        working-directory: android
+        run: ./gradlew --no-daemon clean bundleRelease
+
+      - name: Sign with configured Play upload key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nexvadoraq-upload.jks"
-          test -s "$RUNNER_TEMP/nexvadoraq-upload.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/nexvadoraq-upload.jks" >> "$GITHUB_ENV"
-
-      - name: Build release Android App Bundle
-        env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          test -n "$ANDROID_KEYSTORE_PASSWORD"
-          test -n "$ANDROID_KEY_ALIAS"
-          test -n "$ANDROID_KEY_PASSWORD"
-          gradle --no-daemon clean bundleRelease
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo 'Missing ANDROID_KEYSTORE_BASE64'; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo 'Missing ANDROID_KEYSTORE_PASSWORD'; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo 'Missing ANDROID_KEY_ALIAS'; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo 'Missing ANDROID_KEY_PASSWORD'; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nexvadoraq-upload.jks"
+          jarsigner -keystore "$RUNNER_TEMP/nexvadoraq-upload.jks" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" \
+            android/app/build/outputs/bundle/release/app-release.aab "$ANDROID_KEY_ALIAS"
+          jarsigner -verify -verbose -certs android/app/build/outputs/bundle/release/app-release.aab
 
-      - name: Verify new AAB contents and signature
+      - name: Verify app identity, website payload, native plugins and signature
         run: |
-          AAB="app/build/outputs/bundle/release/app-release.aab"
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
           test -s "$AAB"
           unzip -t "$AAB"
+          unzip -l "$AAB" | tee "$RUNNER_TEMP/aab-files.txt"
+          grep -q 'base/assets/public/index.html' "$RUNNER_TEMP/aab-files.txt"
+          grep -q 'base/assets/public/push-bridge.js' "$RUNNER_TEMP/aab-files.txt"
+          grep -q 'base/assets/public/firebase-config.js' "$RUNNER_TEMP/aab-files.txt"
+          grep -q 'base/assets/capacitor.config.json' "$RUNNER_TEMP/aab-files.txt"
+          unzip -p "$AAB" base/assets/capacitor.config.json | grep -Fq 'https://nexvadoraq.web.app/'
           unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -Fq 'com.nexvadoraq.app'
-          unzip -p "$AAB" base/dex/classes.dex | strings | grep -Fq 'https://nexvadoraq.web.app/'
+          for dex in $(unzip -Z1 "$AAB" | grep -E '^base/dex/classes[0-9]*\\.dex$'); do
+            unzip -p "$AAB" "$dex"
+          done > "$RUNNER_TEMP/all-dex.bin"
+          for plugin in GeolocationPlugin CameraPlugin PushNotificationsPlugin LocalNotificationsPlugin BackgroundGeolocation; do
+            strings "$RUNNER_TEMP/all-dex.bin" | grep -Fq "$plugin" || { echo "Missing native plugin: $plugin"; exit 1; }
+          done
           jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-signature.txt"
           grep -q 'jar verified' "$RUNNER_TEMP/aab-signature.txt"
           keytool -printcert -jarfile "$AAB" | tee "$RUNNER_TEMP/aab-certificate.txt"
-          echo "AAB contents and signature verified."
 
-      - name: Upload versioned signed AAB
+      - name: Upload new signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: NEXVADORAQ-HireHub-v1.10-30-SIGNED
-          path: app/build/outputs/bundle/release/app-release.aab
+          name: NEXVADORAQ-HireHub-v1.11-31-CAPACITOR-SIGNED
+          path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
