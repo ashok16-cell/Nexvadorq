@@ -28,10 +28,9 @@ android {
 
     defaultConfig {
         applicationId 'com.nexvadoraq.app'
-        // Required for Google Play Automatic Protection.
         minSdk 24
         targetSdk 36
-        versionCode 28
-        versionName '1.8'
+        versionCode 29
+        versionName '1.9'
     }
 }
