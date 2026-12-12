@@ -42,12 +42,18 @@ jobs:
           test -s www/index.html
           test -s www/push-bridge.js
           test -s www/firebase-config.js
-          grep -Eiq '<html[^>]+lang=["'"'"']en' www/index.html
-          if grep -Pq '[\x{0C80}-\x{0CFF}\x{0900}-\x{097F}]' www/index.html www/push-bridge.js; then
-            echo 'Non-English Kannada/Devanagari UI text detected in live website payload.'
-            exit 1
-          fi
-          grep -Fq 'push-bridge.js' www/index.html
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html=Path('www/index.html').read_text(errors='replace')
+          bridge=Path('www/push-bridge.js').read_text(errors='replace')
+          if not re.search(r'<html[^>]*lang=["\\']en', html, re.I):
+              raise SystemExit('The live website must declare English (lang=en).')
+          if re.search(r'[\\u0c80-\\u0cff\\u0900-\\u097f]', html + bridge):
+              raise SystemExit('Kannada/Devanagari text found; English-only requirement not met.')
+          if 'push-bridge.js' not in html:
+              raise SystemExit('Live website does not load push-bridge.js.')
+          PY
 
       - name: Install Capacitor and native plugins
         run: npm install --legacy-peer-deps
@@ -70,7 +76,7 @@ jobs:
           p=Path('android/build.gradle')
           s=p.read_text()
           if 'com.google.gms:google-services' not in s:
-              s=re.sub(r'(dependencies\s*\{)', r"\\1\n        classpath 'com.google.gms:google-services:4.4.2'", s, count=1)
+              s=re.sub(r'(dependencies\s*\{)', lambda m: m.group(1) + "\n        classpath 'com.google.gms:google-services:4.4.2'", s, count=1)
           p.write_text(s)
           p=Path('android/app/build.gradle')
           s=p.read_text()
@@ -116,7 +122,24 @@ jobs:
           grep -q 'base/assets/capacitor.config.json' "$RUNNER_TEMP/aab-files.txt"
           unzip -p "$AAB" base/assets/capacitor.config.json | grep -Fq 'https://nexvadoraq.web.app/'
           unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -Fq 'com.nexvadoraq.app'
-          for dex in $(unzip -Z1 "$AAB" | grep -E '^base/dex/classes[0-9]*\\.dex$'); do
+          for dex in $(unzip -Z1 "$AAB" | grep -E '^base/dex/classes[0-9]*\.dex); do
+            unzip -p "$AAB" "$dex"
+          done > "$RUNNER_TEMP/all-dex.bin"
+          for plugin in GeolocationPlugin CameraPlugin PushNotificationsPlugin LocalNotificationsPlugin BackgroundGeolocation; do
+            strings "$RUNNER_TEMP/all-dex.bin" | grep -Fq "$plugin" || { echo "Missing native plugin: $plugin"; exit 1; }
+          done
+          jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-signature.txt"
+          grep -q 'jar verified' "$RUNNER_TEMP/aab-signature.txt"
+          keytool -printcert -jarfile "$AAB" | tee "$RUNNER_TEMP/aab-certificate.txt"
+
+      - name: Upload new signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXVADORAQ-HireHub-v1.11-31-CAPACITOR-SIGNED
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+); do
             unzip -p "$AAB" "$dex"
           done > "$RUNNER_TEMP/all-dex.bin"
           for plugin in GeolocationPlugin CameraPlugin PushNotificationsPlugin LocalNotificationsPlugin BackgroundGeolocation; do
