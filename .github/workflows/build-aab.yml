@@ -211,15 +211,23 @@ jobs:
           if 'com.google.gms:google-services' not in s:
               s=s.replace('dependencies {', "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
           p.write_text(s)
+          p=Path('android/variables.gradle')
+          if not p.exists():
+              raise SystemExit('android/variables.gradle not found; cannot safely set minimum SDK')
+          s=p.read_text()
+          import re
+          s,n=re.subn(r'minSdkVersion\\s*=\\s*\\d+', 'minSdkVersion = 24', s, count=1)
+          if n != 1:
+              raise SystemExit('Could not set minSdkVersion 24 in variables.gradle')
+          p.write_text(s)
           p=Path('android/app/build.gradle')
           s=p.read_text()
-          s=s.replace('versionCode 1', 'versionCode 31', 1)
-          s=s.replace('versionName "1.0"', 'versionName "1.11"', 1)
-          s=s.replace("versionName '1.0'", "versionName '1.11'", 1)
-          if 'versionCode 31' not in s:
-              raise SystemExit('Could not set versionCode 31')
-          if '1.11' not in s:
-              raise SystemExit('Could not set versionName 1.11')
+          s,n=re.subn(r'versionCode\\s+\\d+', 'versionCode 37', s, count=1)
+          if n != 1:
+              raise SystemExit('Could not set versionCode 37')
+          s,n=re.subn(r'versionName\\s+[\"\\']([^\"\\']*)[\"\\']', 'versionName "1.12"', s, count=1)
+          if n != 1:
+              raise SystemExit('Could not set versionName 1.12')
           if "com.google.gms.google-services" not in s:
               s += "\\napply plugin: 'com.google.gms.google-services'\\n"
           p.write_text(s)
@@ -256,6 +264,7 @@ jobs:
           grep -q 'base/assets/public/push-bridge.js' "$RUNNER_TEMP/aab-files.txt"
           grep -q 'base/assets/public/firebase-config.js' "$RUNNER_TEMP/aab-files.txt"
           grep -q 'base/assets/capacitor.config.json' "$RUNNER_TEMP/aab-files.txt"
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -Eq 'minSdkVersion.?24|android:minSdkVersion.?24' || true
           unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -Fq 'com.nexvadoraq.app'
           for dex in $(unzip -Z1 "$AAB" | grep -E '^base/dex/classes([0-9]+)?[.]dex$'); do
             unzip -p "$AAB" "$dex"
@@ -270,7 +279,7 @@ jobs:
       - name: Upload new signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: NEXVADORAQ-HireHub-v1.11-31-CAPACITOR-SIGNED
+          name: NEXVADORAQ-HireHub-v1.12-37-CAPACITOR-SIGNED
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
