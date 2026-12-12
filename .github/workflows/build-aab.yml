@@ -1,6 +1,4 @@
-name: Build NEXVADORAQ AAB
-# Release builds must use minSdk 24 or higher for Play automatic protection.
-# Rebuild trigger: website WebView release 1.7 / versionCode 27.
+name: Build NEXVADORAQ HireHub Signed AAB
 
 on:
   workflow_dispatch:
@@ -16,7 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout latest source
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -35,28 +33,42 @@ jobs:
           test -f app/google-services.json
           grep -q '"package_name": "com.nexvadoraq.app"' app/google-services.json
 
-      - name: Prepare release signing key (optional)
+      - name: Prepare required Play upload signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nexvadoraq-release.jks"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/nexvadoraq-release.jks" >> "$GITHUB_ENV"
-          else
-            echo "No release keystore configured; producing an unsigned AAB."
-          fi
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nexvadoraq-upload.jks"
+          test -s "$RUNNER_TEMP/nexvadoraq-upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/nexvadoraq-upload.jks" >> "$GITHUB_ENV"
 
       - name: Build release Android App Bundle
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon clean bundleRelease
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          gradle --no-daemon clean bundleRelease
 
-      - name: Upload AAB artifact
+      - name: Verify new AAB contents and signature
+        run: |
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          unzip -t "$AAB"
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -Fq 'com.nexvadoraq.app'
+          unzip -p "$AAB" base/dex/classes.dex | strings | grep -Fq 'https://nexvadoraq.web.app/'
+          jarsigner -verify -verbose -certs "$AAB" > "$RUNNER_TEMP/aab-signature.txt"
+          grep -q 'jar verified' "$RUNNER_TEMP/aab-signature.txt"
+          keytool -printcert -jarfile "$AAB" | tee "$RUNNER_TEMP/aab-certificate.txt"
+          echo "AAB contents and signature verified."
+
+      - name: Upload versioned signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: NEXVADORAQ-release-aab
+          name: NEXVADORAQ-HireHub-v1.10-30-SIGNED
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
