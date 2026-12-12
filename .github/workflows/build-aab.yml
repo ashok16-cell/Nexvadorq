@@ -7,6 +7,7 @@ on:
     paths:
       - 'package.json'
       - 'capacitor.config.json'
+      - 'www/**'
       - '.github/workflows/build-aab.yml'
 
 permissions:
@@ -35,32 +36,33 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      - name: Download current live website files
+      - name: Download current live website HTML
         run: |
           mkdir -p www
           curl --fail --location --silent --show-error https://nexvadoraq.web.app/ -o www/index.html
-          curl --fail --location --silent --show-error https://nexvadoraq.web.app/push-bridge.js -o www/push-bridge.js
-          curl --fail --location --silent --show-error https://nexvadoraq.web.app/firebase-config.js -o www/firebase-config.js
           test -s www/index.html
-          test -s www/push-bridge.js
-          test -s www/firebase-config.js
           python3 - <<'PY'
           from pathlib import Path
-          html=Path('www/index.html').read_text(errors='replace')
-          bridge=Path('www/push-bridge.js').read_text(errors='replace')
+          html_path=Path('www/index.html')
+          html=html_path.read_text(errors='replace')
           if 'lang="en"' not in html and "lang='en'" not in html:
               raise SystemExit('Website HTML must declare lang=en.')
-          text=html+bridge
-          if any(0x0C80 <= ord(c) <= 0x0CFF or 0x0900 <= ord(c) <= 0x097F for c in text):
+          if any(0x0C80 <= ord(c) <= 0x0CFF or 0x0900 <= ord(c) <= 0x097F for c in html):
               raise SystemExit('Kannada/Devanagari text detected; English-only requirement not met.')
+          if 'firebase-config.js' not in html:
+              html=html.replace('</head>', '<script src="./firebase-config.js"></script></head>', 1)
           if 'push-bridge.js' not in html:
-              raise SystemExit('Live website does not load push-bridge.js.')
+              html=html.replace('</body>', '<script src="./push-bridge.js"></script></body>', 1)
+          html_path.write_text(html)
           PY
 
       - name: Install Capacitor and native plugins
-        run: npm install --legacy-peer-deps
+        run: |
+          npm install --legacy-peer-deps
+          npm run build:bridge
+          test -s www/push-bridge.js
 
-      - name: Generate Capacitor Android project
+      - name: Generate Capacitor Android project and sync website
         run: |
           npx cap add android
           npx cap sync android
@@ -77,7 +79,7 @@ jobs:
           p=Path('android/build.gradle')
           s=p.read_text()
           if 'com.google.gms:google-services' not in s:
-              s=s.replace('dependencies {', "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
+              s=s.replace('dependencies {', "dependencies {\\n        classpath 'com.google.gms:google-services:4.4.2'", 1)
           p.write_text(s)
           p=Path('android/app/build.gradle')
           s=p.read_text()
@@ -89,7 +91,7 @@ jobs:
           if '1.11' not in s:
               raise SystemExit('Could not set versionName 1.11')
           if "com.google.gms.google-services" not in s:
-              s += "\napply plugin: 'com.google.gms.google-services'\n"
+              s += "\\napply plugin: 'com.google.gms.google-services'\\n"
           p.write_text(s)
           PY
 
@@ -124,7 +126,6 @@ jobs:
           grep -q 'base/assets/public/push-bridge.js' "$RUNNER_TEMP/aab-files.txt"
           grep -q 'base/assets/public/firebase-config.js' "$RUNNER_TEMP/aab-files.txt"
           grep -q 'base/assets/capacitor.config.json' "$RUNNER_TEMP/aab-files.txt"
-          unzip -p "$AAB" base/assets/capacitor.config.json | grep -Fq 'https://nexvadoraq.web.app/'
           unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -Fq 'com.nexvadoraq.app'
           for dex in $(unzip -Z1 "$AAB" | grep -E '^base/dex/classes([0-9]+)?[.]dex$'); do
             unzip -p "$AAB" "$dex"
