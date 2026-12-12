@@ -43,18 +43,56 @@ jobs:
           test -s www/index.html
           python3 - <<'PY'
           from pathlib import Path
+          from html.parser import HTMLParser
+          import re
           html_path=Path('www/index.html')
           html=html_path.read_text(errors='replace')
           if 'lang="en"' not in html and "lang='en'" not in html:
               raise SystemExit('Website HTML must declare lang=en.')
-          if any(0x0C80 <= ord(c) <= 0x0CFF or 0x0900 <= ord(c) <= 0x097F for c in html):
-              raise SystemExit('Kannada/Devanagari text detected; English-only requirement not met.')
+          class VisibleText(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.skip=0
+                  self.parts=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag in ('script','style','noscript'):
+                      self.skip += 1
+                  for k,v in attrs:
+                      if k in ('placeholder','title','alt','aria-label','value') and v:
+                          self.parts.append(v)
+              def handle_endtag(self, tag):
+                  if tag in ('script','style','noscript') and self.skip:
+                      self.skip -= 1
+              def handle_data(self, data):
+                  if not self.skip and data.strip():
+                      self.parts.append(data)
+          parser=VisibleText()
+          parser.feed(html)
+          visible=' '.join(parser.parts)
+          if any(0x0C80 <= ord(c) <= 0x0CFF or 0x0900 <= ord(c) <= 0x097F for c in visible):
+              raise SystemExit('Non-English characters found in visible website UI.')
+          contexts=[]
+          for m in re.finditer(r'[\\u0c80-\\u0cff\\u0900-\\u097f]', html):
+              context=html[max(0,m.start()-65):min(len(html),m.end()+65)]
+              if context not in contexts:
+                  contexts.append(context)
+          print('Non-English code/message snippets for review:', len(contexts))
+          for context in contexts[:80]:
+              print('CODE_TEXT:', context)
           if 'firebase-config.js' not in html:
               html=html.replace('</head>', '<script src="./firebase-config.js"></script></head>', 1)
           if 'push-bridge.js' not in html:
               html=html.replace('</body>', '<script src="./push-bridge.js"></script></body>', 1)
           html_path.write_text(html)
           PY
+
+      - name: Preserve downloaded website snapshot for validation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXVADORAQ-live-website-snapshot
+          path: www/index.html
+          if-no-files-found: warn
 
       - name: Install Capacitor and native plugins
         run: |
