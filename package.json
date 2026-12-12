@@ -2,10 +2,11 @@
   "name": "nexvadoraq-hirehub",
   "version": "1.11.0",
   "private": true,
-  "description": "NEXVADORAQ HireHub Android app using the live English website and Capacitor native plugins",
+  "description": "NEXVADORAQ HireHub live website snapshot with Capacitor native plugins",
   "scripts": {
     "android:add": "cap add android",
-    "android:sync": "cap sync android"
+    "android:sync": "cap sync android",
+    "build:bridge": "esbuild www/push-bridge-entry.js --bundle --format=iife --outfile=www/push-bridge.js"
   },
   "dependencies": {
     "@capacitor/android": "6.2.1",
@@ -17,6 +18,7 @@
     "@capacitor-community/background-geolocation": "1.2.20"
   },
   "devDependencies": {
-    "@capacitor/cli": "6.2.1"
+    "@capacitor/cli": "6.2.1",
+    "esbuild": "0.24.2"
   }
 }
